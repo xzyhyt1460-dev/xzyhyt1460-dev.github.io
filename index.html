@@ -74,9 +74,8 @@
   }
   .blank-input {
     display: inline-block;
-    min-width: 60px;
+    min-width: 80px;
     max-width: 100%;
-    width: auto;
     border: none;
     border-bottom: 2px solid var(--primary);
     background: #fff8e1;
@@ -89,6 +88,16 @@
     border-radius: 4px 4px 0 0;
     vertical-align: baseline;
     box-sizing: border-box;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+    min-height: 1.6em;
+  }
+  .blank-input:empty::before {
+    content: '';
+    display: inline-block;
+    min-width: 1px;
   }
   .blank-input.correct { background: #e8f5e9; border-color: var(--ok); }
   .blank-input.wrong { background: #ffebee; border-color: var(--err); }
@@ -473,21 +482,26 @@ function renderQuestion(q) {
         body.appendChild(document.createTextNode(' / '));
       }
       const i = parseInt(m[1]);
-      const input = document.createElement('input');
+      const input = document.createElement('span');
       input.className = 'blank-input';
-      input.type = 'text';
+      input.setAttribute('contenteditable', 'plaintext-only');
       input.dataset.idx = i;
-      input.autocomplete = 'off';
-      input.autocapitalize = 'off';
       input.spellcheck = false;
-      // Width: hint at expected length but don't blow past viewport.
-      // Long answers will wrap by max-width:100% from CSS.
-      const len = q.answers[i].length;
-      const charPx = window.innerWidth < 400 ? 14 : 16;
-      const desired = Math.max(60, Math.min(len, 8) * charPx);
-      input.style.width = desired + 'px';
+      // value getter/setter to mimic <input>
+      Object.defineProperty(input, 'value', {
+        get() { return this.textContent; },
+        set(v) { this.textContent = v; },
+        configurable: true,
+      });
       input.addEventListener('keydown', e => {
-        if (e.key === 'Enter') doCheck();
+        if (e.key === 'Enter') { e.preventDefault(); doCheck(); }
+      });
+      // Fallback: some browsers (Firefox) ignore plaintext-only and let pasted
+      // HTML in. Sanitize on paste.
+      input.addEventListener('paste', e => {
+        e.preventDefault();
+        const t = (e.clipboardData || window.clipboardData).getData('text');
+        document.execCommand('insertText', false, t);
       });
       body.appendChild(input);
       prevWasInput = true;
@@ -500,7 +514,7 @@ function renderQuestion(q) {
   document.getElementById('feedback').className = 'feedback';
   document.getElementById('feedback').textContent = '';
   // focus first
-  const first = body.querySelector('input');
+  const first = body.querySelector('.blank-input');
   if (first) first.focus();
 }
 
