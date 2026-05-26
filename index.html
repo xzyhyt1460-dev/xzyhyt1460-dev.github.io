@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>刷题 · 党建题库</title>
+<style>
+  :root {
+    --primary: #c0392b;
+    --primary-dark: #962d22;
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --text: #2c2c2c;
+    --muted: #888;
+    --ok: #2e8b57;
+    --err: #c0392b;
+    --warn: #d68910;
+    --border: #e6e1d6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+  .app { max-width: 640px; margin: 0 auto; padding: 12px 14px 80px; width: 100%; }
+  header {
+    text-align: center;
+    padding: 12px 0 6px;
+  }
+  header h1 {
+    margin: 0; font-size: 20px; color: var(--primary);
+    letter-spacing: 1px;
+  }
+  header .sub { color: var(--muted); font-size: 12px; }
+
+  .tabs {
+    display: flex; gap: 6px; margin: 12px 0;
+    background: var(--card); padding: 4px; border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .tabs button {
+    flex: 1; border: none; background: transparent;
+    padding: 10px 0; font-size: 14px; border-radius: 8px;
+    color: var(--muted); cursor: pointer; transition: all .15s;
+  }
+  .tabs button.active {
+    background: var(--primary); color: #fff; font-weight: 600;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  .meta {
+    display: flex; justify-content: space-between;
+    color: var(--muted); font-size: 12px; margin-bottom: 10px;
+  }
+  .qbody {
+    font-size: 17px;
+    line-height: 2.0;
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
+  .blank-input {
+    display: inline-block;
+    min-width: 60px;
+    max-width: 100%;
+    width: auto;
+    border: none;
+    border-bottom: 2px solid var(--primary);
+    background: #fff8e1;
+    font-size: 16px;
+    padding: 2px 6px;
+    margin: 2px;
+    text-align: center;
+    font-family: inherit;
+    outline: none;
+    border-radius: 4px 4px 0 0;
+    vertical-align: baseline;
+    box-sizing: border-box;
+  }
+  .blank-input.correct { background: #e8f5e9; border-color: var(--ok); }
+  .blank-input.wrong { background: #ffebee; border-color: var(--err); }
+  .blank-input.shown { background: #fff3e0; border-color: var(--warn); color: var(--warn); font-weight: 600; }
+
+  .actions {
+    display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;
+  }
+  .btn {
+    flex: 1;
+    min-width: 90px;
+    padding: 12px 8px;
+    border: none; border-radius: 8px;
+    font-size: 14px; cursor: pointer;
+    font-family: inherit;
+    transition: opacity .15s;
+  }
+  .btn:active { opacity: .7; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-secondary { background: #ecebe7; color: var(--text); }
+  .btn-warn { background: var(--warn); color: #fff; }
+
+  .feedback {
+    margin-top: 12px; padding: 10px 12px;
+    border-radius: 8px; font-size: 14px;
+    display: none;
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok { background: #e8f5e9; color: var(--ok); }
+  .feedback.err { background: #ffebee; color: var(--err); }
+  .feedback .ans { color: var(--text); margin-top: 4px; font-size: 13px; }
+
+  /* Stats card */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .stat .num { font-size: 24px; color: var(--primary); font-weight: 700; }
+  .stat .label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .progress-bar {
+    height: 8px; background: #eee; border-radius: 4px; overflow: hidden;
+    margin: 10px 0;
+  }
+  .progress-bar > div { height: 100%; background: var(--primary); transition: width .3s; }
+
+  /* Settings */
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .row label { font-size: 14px; }
+  .row select, .row input[type=number] {
+    padding: 6px 10px; border: 1px solid var(--border);
+    border-radius: 6px; font-size: 14px; background: #fff;
+  }
+
+  /* Plan */
+  .plan-day {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; background: #faf8f3;
+    border-radius: 8px; margin-bottom: 6px;
+    font-size: 14px;
+  }
+  .plan-day.done { background: #e8f5e9; color: var(--ok); }
+  .plan-day.today { background: #fff3e0; border: 1px solid var(--warn); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    background: #ecebe7;
+    color: var(--muted);
+  }
+
+  .review-item {
+    padding: 10px;
+    border-bottom: 1px dashed var(--border);
+    font-size: 14px;
+  }
+  .review-item:last-child { border: none; }
+  .review-item .ans { color: var(--ok); font-weight: 600; }
+
+  .empty {
+    text-align: center; color: var(--muted);
+    padding: 40px 20px; font-size: 14px;
+  }
+
+  /* Score popup */
+  .toast {
+    position: fixed; left: 50%; top: 30%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,.8); color: #fff;
+    padding: 14px 24px; border-radius: 10px;
+    font-size: 15px; z-index: 99;
+    opacity: 0; transition: opacity .2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>刷题 · 党建题库</h1>
+    <div class="sub" id="bank-info">加载中…</div>
+  </header>
+
+  <div class="tabs">
+    <button data-tab="practice" class="active">刷题</button>
+    <button data-tab="stats">统计</button>
+    <button data-tab="plan">计划</button>
+    <button data-tab="settings">设置</button>
+  </div>
+
+  <!-- Practice -->
+  <div id="tab-practice" class="tab-panel">
+    <div class="card" id="qcard">
+      <div class="meta">
+        <span id="q-section">—</span>
+        <span><span id="q-type-badge" class="badge"></span> <span id="q-progress">—</span></span>
+      </div>
+      <div class="qbody" id="q-body"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btn-check">提交</button>
+        <button class="btn btn-warn" id="btn-hint">提示</button>
+        <button class="btn btn-secondary" id="btn-skip">跳过</button>
+        <button class="btn btn-secondary" id="btn-next">下一题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div id="tab-stats" class="tab-panel" style="display:none">
+    <div class="card">
+      <h3 style="margin-top:0">总体表现</h3>
+      <div class="stats-grid">
+        <div class="stat"><div class="num" id="st-total">0</div><div class="label">已练习题数</div></div>
+        <div class="stat"><div class="num" id="st-correct">0</div><div class="label">答对题数</div></div>
+        <div class="stat"><div class="num" id="st-rate">0%</div><div class="label">正确率</div></div>
+        <div class="stat"><div class="num" id="st-score">0</div><div class="label">累计积分</div></div>
+      </div>
+      <div style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)">
+          <span>题库覆盖度</span><span id="st-cov-text">0/0</span>
+        </div>
+        <div class="progress-bar"><div id="st-cov-bar" style="width:0%"></div></div>
+      </div>
+      <div style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)">
+          <span>今日进度</span><span id="st-today-text">0 / 0</span>
+        </div>
+        <div class="progress-bar"><div id="st-today-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">最近错题 <span class="badge" id="wrong-count">0</span></h3>
+      <div id="wrong-list"></div>
+      <button class="btn btn-secondary" id="btn-practice-wrong" style="margin-top:10px">重做错题</button>
+    </div>
+  </div>
+
+  <!-- Plan -->
+  <div id="tab-plan" class="tab-panel" style="display:none">
+    <div class="card">
+      <h3 style="margin-top:0">刷题计划</h3>
+      <div id="plan-summary" style="font-size:13px;color:var(--muted);margin-bottom:10px">未设置计划</div>
+      <div class="row">
+        <label>每日目标（题）</label>
+        <input type="number" id="plan-daily" min="5" max="100" value="20">
+      </div>
+      <div class="row">
+        <label>计划天数</label>
+        <input type="number" id="plan-days" min="1" max="60" value="14">
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btn-plan-start">开启 / 重置计划</button>
+      </div>
+    </div>
+    <div class="card" id="plan-list-card" style="display:none">
+      <h3 style="margin-top:0">每日打卡</h3>
+      <div id="plan-list"></div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="tab-settings" class="tab-panel" style="display:none">
+    <div class="card">
+      <h3 style="margin-top:0">练习设置</h3>
+      <div class="row">
+        <label>抽题范围</label>
+        <select id="set-section"><option value="">全部</option></select>
+      </div>
+      <div class="row">
+        <label>题型</label>
+        <select id="set-type">
+          <option value="">全部</option>
+          <option value="fill">填空题</option>
+          <option value="single">单选题</option>
+          <option value="multi">多选题</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>顺序</label>
+        <select id="set-order">
+          <option value="random">随机</option>
+          <option value="seq">按顺序</option>
+          <option value="weak">薄弱优先</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>多选填空顺序</label>
+        <select id="set-multi-order">
+          <option value="any" selected>不限顺序</option>
+          <option value="strict">必须按顺序</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>判分严格度</label>
+        <select id="set-strict">
+          <option value="exact">完全匹配</option>
+          <option value="loose" selected>宽松（忽略标点空格）</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>带括号也算对</label>
+        <select id="set-paren">
+          <option value="yes" selected>是</option>
+          <option value="no">否</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">数据</h3>
+      <div class="row">
+        <label>导出做题记录</label>
+        <button class="btn btn-secondary" style="flex:0 0 auto" id="btn-export">导出 JSON</button>
+      </div>
+      <div class="row">
+        <label>清空所有记录</label>
+        <button class="btn btn-secondary" style="flex:0 0 auto;color:var(--err)" id="btn-clear">清空</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="questions.js"></script>
+<script>
+/* ===== Storage ===== */
+const STORAGE_KEY = 'mmst_state_v1';
+const defaultState = {
+  attempts: {},   // qid -> {correct, wrong, lastResult, lastTs}
+  history: [],    // [{qid, ok, ts}]
+  score: 0,
+  todayDate: '',
+  todayDone: 0,
+  plan: null,     // {daily, days, startDate, log: {dateStr: count}}
+  settings: {
+    section: '',
+    type: '',
+    order: 'random',
+    multiOrder: 'any',
+    strict: 'loose',
+    paren: 'yes',
+  },
+};
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(defaultState);
+    const s = JSON.parse(raw);
+    return Object.assign(structuredClone(defaultState), s);
+  } catch(_) { return structuredClone(defaultState); }
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+let state = loadState();
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+function ensureToday() {
+  const t = todayStr();
+  if (state.todayDate !== t) { state.todayDate = t; state.todayDone = 0; }
+}
+ensureToday();
+
+/* ===== Question pool ===== */
+const ALL = window.QUESTIONS || [];
+(() => {
+  const counts = ALL.reduce((m, q) => { m[q.type] = (m[q.type]||0)+1; return m; }, {});
+  const labels = [];
+  if (counts.fill)   labels.push(`填空${counts.fill}`);
+  if (counts.single) labels.push(`单选${counts.single}`);
+  if (counts.multi)  labels.push(`多选${counts.multi}`);
+  document.getElementById('bank-info').textContent =
+    `共 ${ALL.length} 题（${labels.join(' · ')}）`;
+})();
+
+function getPool() {
+  let pool = ALL;
+  const sec = state.settings.section;
+  const tp = state.settings.type;
+  if (sec) pool = pool.filter(q => q.section === sec);
+  if (tp) pool = pool.filter(q => q.type === tp);
+  return pool;
+}
+function pickQuestion() {
+  const pool = getPool();
+  if (!pool.length) return null;
+  const order = state.settings.order;
+  if (order === 'seq') {
+    const lastId = currentQ ? currentQ.id : 0;
+    return pool.find(q => q.id > lastId) || pool[0];
+  }
+  if (order === 'weak') {
+    // Prefer questions wrong before, then unseen, then least practiced
+    const score = q => {
+      const a = state.attempts[q.id];
+      if (!a) return 1;          // unseen
+      if (a.lastResult === 'wrong') return 3;
+      return -a.correct;
+    };
+    const top = [...pool].sort((a, b) => score(b) - score(a)).slice(0, 8);
+    return top[Math.floor(Math.random() * top.length)];
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/* ===== Render question ===== */
+let currentQ = null;
+let blankShown = [];     // boolean per blank: was hint used
+let answered = false;
+
+function normalize(s) {
+  let v = String(s);
+  if (state.settings.paren === 'yes') {
+    // 去掉首尾的中英文括号包裹
+    v = v.replace(/^[\s（(]+/, '').replace(/[\s）)]+$/, '');
+  }
+  if (state.settings.strict === 'exact') return v;
+  return v.replace(/\s+/g, '').replace(/[，。、；：！？""''（）《》,.;:!?()<>]/g, '');
+}
+
+const TYPE_LABEL = { fill: '填空题', single: '单选题', multi: '多选题' };
+
+function renderQuestion(q) {
+  currentQ = q;
+  blankShown = q.answers.map(() => false);
+  answered = false;
+
+  document.getElementById('q-section').textContent = q.section + ' · 第' + q.num + '题';
+  const badge = document.getElementById('q-type-badge');
+  badge.textContent = TYPE_LABEL[q.type] || '';
+  const pool = getPool();
+  const idx = pool.findIndex(x => x.id === q.id);
+  document.getElementById('q-progress').textContent = `${idx + 1} / ${pool.length}`;
+
+  // Replace ____i____ placeholders with input fields
+  const tpl = q.template;
+  const parts = tpl.split(/(____\d+____)/g);
+  const body = document.getElementById('q-body');
+  body.innerHTML = '';
+  let prevWasInput = false;
+  parts.forEach(seg => {
+    const m = seg.match(/^____(\d+)____$/);
+    if (m) {
+      if (prevWasInput) {
+        // visually separate adjacent blanks (multi-blank questions)
+        body.appendChild(document.createTextNode(' / '));
+      }
+      const i = parseInt(m[1]);
+      const input = document.createElement('input');
+      input.className = 'blank-input';
+      input.type = 'text';
+      input.dataset.idx = i;
+      input.autocomplete = 'off';
+      input.autocapitalize = 'off';
+      input.spellcheck = false;
+      // Width: hint at expected length but don't blow past viewport.
+      // Long answers will wrap by max-width:100% from CSS.
+      const len = q.answers[i].length;
+      const charPx = window.innerWidth < 400 ? 14 : 16;
+      const desired = Math.max(60, Math.min(len, 8) * charPx);
+      input.style.width = desired + 'px';
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') doCheck();
+      });
+      body.appendChild(input);
+      prevWasInput = true;
+    } else {
+      body.appendChild(document.createTextNode(seg));
+      if (seg.length > 0) prevWasInput = false;
+    }
+  });
+
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('feedback').textContent = '';
+  // focus first
+  const first = body.querySelector('input');
+  if (first) first.focus();
+}
+
+/* ===== Actions ===== */
+function getInputs() {
+  return [...document.querySelectorAll('#q-body .blank-input')];
+}
+
+function doCheck() {
+  if (!currentQ || answered) return;
+  const inputs = getInputs();
+  let allOk = true;
+  let anyAttempted = false;
+
+  inputs.forEach(inp => { inp.classList.remove('correct', 'wrong'); });
+
+  // Order-insensitive judging for multi-blank questions
+  const orderInsensitive =
+    currentQ.type === 'multi' &&
+    state.settings.multiOrder === 'any' &&
+    currentQ.answers.length > 1;
+
+  if (orderInsensitive) {
+    const remaining = currentQ.answers.map(a => normalize(a));
+    inputs.forEach(inp => {
+      const i = parseInt(inp.dataset.idx);
+      if (inp.value.trim()) anyAttempted = true;
+      if (blankShown[i]) {
+        inp.classList.add('shown');
+        // Remove its expected answer from remaining pool so leftovers count fairly
+        const idx = remaining.indexOf(normalize(currentQ.answers[i]));
+        if (idx >= 0) remaining.splice(idx, 1);
+        allOk = false;
+      }
+    });
+    inputs.forEach(inp => {
+      const i = parseInt(inp.dataset.idx);
+      if (blankShown[i]) return;
+      const got = inp.value;
+      if (!got.trim()) { inp.classList.add('wrong'); allOk = false; return; }
+      const idx = remaining.indexOf(normalize(got));
+      if (idx >= 0) {
+        inp.classList.add('correct');
+        remaining.splice(idx, 1);
+      } else {
+        inp.classList.add('wrong');
+        allOk = false;
+      }
+    });
+  } else {
+    inputs.forEach(inp => {
+      const i = parseInt(inp.dataset.idx);
+      const expected = currentQ.answers[i];
+      const got = inp.value;
+      if (got.trim()) anyAttempted = true;
+      if (blankShown[i]) {
+        inp.classList.add('shown');
+        allOk = false;
+        return;
+      }
+      if (got.trim() !== '' && normalize(got) === normalize(expected)) {
+        inp.classList.add('correct');
+      } else {
+        inp.classList.add('wrong');
+        allOk = false;
+      }
+    });
+  }
+
+  if (!anyAttempted) {
+    showToast('请先填写答案～');
+    inputs.forEach(inp => inp.classList.remove('correct', 'wrong'));
+    return;
+  }
+  answered = true;
+  const fb = document.getElementById('feedback');
+  fb.classList.add('show');
+  if (allOk) {
+    fb.classList.remove('err'); fb.classList.add('ok');
+    const orderNote = orderInsensitive ? '（不限顺序）' : '';
+    fb.innerHTML = '✅ 完全正确！' + orderNote;
+    recordResult(currentQ.id, true);
+    showToast('+10 分');
+  } else {
+    fb.classList.remove('ok'); fb.classList.add('err');
+    const ansHtml = currentQ.answers.map((a, i) => `<span style="color:var(--ok)">${i + 1}. ${escapeHtml(a)}</span>`).join('　');
+    fb.innerHTML = `❌ 还有错误。<div class="ans">正确答案：${ansHtml}</div>`;
+    recordResult(currentQ.id, false);
+  }
+}
+
+function doHint() {
+  if (!currentQ) return;
+  // reveal next blank that's empty/blank
+  const inputs = getInputs();
+  let revealedAny = false;
+  for (const inp of inputs) {
+    const i = parseInt(inp.dataset.idx);
+    if (blankShown[i]) continue;
+    if (!inp.value || normalize(inp.value) !== normalize(currentQ.answers[i])) {
+      inp.value = currentQ.answers[i];
+      inp.classList.remove('correct', 'wrong');
+      inp.classList.add('shown');
+      blankShown[i] = true;
+      revealedAny = true;
+      break;
+    }
+  }
+  if (!revealedAny) {
+    // all blanks already filled correctly or already shown
+    showToast('已经没有要提示的啦');
+  }
+}
+
+function doNext() {
+  // If user moved on without checking, treat as skip (don't penalize, don't count)
+  const next = pickQuestion();
+  if (next) renderQuestion(next);
+}
+
+function doSkip() { doNext(); }
+
+function recordResult(qid, ok) {
+  const a = state.attempts[qid] || { correct: 0, wrong: 0, lastResult: '', lastTs: 0 };
+  if (ok) a.correct++; else a.wrong++;
+  a.lastResult = ok ? 'right' : 'wrong';
+  a.lastTs = Date.now();
+  state.attempts[qid] = a;
+  state.history.push({ qid, ok, ts: a.lastTs });
+  if (state.history.length > 500) state.history = state.history.slice(-500);
+  if (ok) state.score += 10;
+  ensureToday();
+  state.todayDone++;
+  // record to plan log
+  if (state.plan) {
+    state.plan.log = state.plan.log || {};
+    state.plan.log[todayStr()] = (state.plan.log[todayStr()] || 0) + 1;
+  }
+  saveState();
+  refreshStats();
+}
+
+/* ===== Stats ===== */
+function refreshStats() {
+  const totalAttempts = Object.values(state.attempts).reduce((s, a) => s + a.correct + a.wrong, 0);
+  const totalCorrect = Object.values(state.attempts).reduce((s, a) => s + a.correct, 0);
+  document.getElementById('st-total').textContent = totalAttempts;
+  document.getElementById('st-correct').textContent = totalCorrect;
+  document.getElementById('st-rate').textContent = totalAttempts ? Math.round(totalCorrect * 100 / totalAttempts) + '%' : '0%';
+  document.getElementById('st-score').textContent = state.score;
+
+  const seenIds = Object.keys(state.attempts).length;
+  document.getElementById('st-cov-text').textContent = `${seenIds}/${ALL.length}`;
+  document.getElementById('st-cov-bar').style.width = Math.round(seenIds * 100 / ALL.length) + '%';
+
+  const target = state.plan ? state.plan.daily : 20;
+  document.getElementById('st-today-text').textContent = `${state.todayDone} / ${target}`;
+  document.getElementById('st-today-bar').style.width = Math.min(100, Math.round(state.todayDone * 100 / target)) + '%';
+
+  // Wrong list
+  const wrongs = Object.entries(state.attempts)
+    .filter(([_, a]) => a.lastResult === 'wrong')
+    .sort((a, b) => b[1].lastTs - a[1].lastTs)
+    .slice(0, 20);
+  document.getElementById('wrong-count').textContent = wrongs.length;
+  const wl = document.getElementById('wrong-list');
+  if (!wrongs.length) {
+    wl.innerHTML = '<div class="empty">暂无错题，继续加油 🌸</div>';
+  } else {
+    wl.innerHTML = wrongs.map(([qid]) => {
+      const q = ALL.find(x => x.id == qid);
+      if (!q) return '';
+      const txt = q.template.replace(/____\d+____/g, '____');
+      return `<div class="review-item">${escapeHtml(txt)}<div class="ans">答：${q.answers.map(escapeHtml).join(' / ')}</div></div>`;
+    }).join('');
+  }
+}
+
+/* ===== Plan ===== */
+function renderPlan() {
+  const c = document.getElementById('plan-list-card');
+  if (!state.plan) {
+    document.getElementById('plan-summary').textContent = '未设置计划';
+    c.style.display = 'none';
+    return;
+  }
+  const { daily, days, startDate, log = {} } = state.plan;
+  document.getElementById('plan-daily').value = daily;
+  document.getElementById('plan-days').value = days;
+  document.getElementById('plan-summary').textContent = `从 ${startDate} 开始 · 每日 ${daily} 题 · 共 ${days} 天`;
+  c.style.display = 'block';
+
+  const start = new Date(startDate);
+  const today = todayStr();
+  let html = '';
+  for (let i = 0; i < days; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const ds = d.toISOString().slice(0, 10);
+    const cnt = log[ds] || 0;
+    const done = cnt >= daily;
+    let cls = 'plan-day';
+    let label = '';
+    if (ds === today) { cls += ' today'; label = '今天'; }
+    if (done) cls += ' done';
+    html += `<div class="${cls}">
+      <span>第 ${i + 1} 天 · ${ds} ${label ? '<span class="badge">' + label + '</span>' : ''}</span>
+      <span>${cnt} / ${daily} ${done ? '✅' : ''}</span>
+    </div>`;
+  }
+  document.getElementById('plan-list').innerHTML = html;
+}
+
+document.getElementById('btn-plan-start').addEventListener('click', () => {
+  const daily = parseInt(document.getElementById('plan-daily').value) || 20;
+  const days = parseInt(document.getElementById('plan-days').value) || 14;
+  state.plan = { daily, days, startDate: todayStr(), log: {} };
+  saveState();
+  renderPlan();
+  showToast('计划已开启！');
+});
+
+/* ===== Settings ===== */
+function buildSectionSelect() {
+  const sel = document.getElementById('set-section');
+  // Clear any old options apart from "全部"
+  while (sel.options.length > 1) sel.remove(1);
+  const sections = [...new Set(ALL.map(q => q.section))];
+  sections.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s; o.textContent = s;
+    sel.appendChild(o);
+  });
+  sel.value = state.settings.section || '';
+  document.getElementById('set-type').value = state.settings.type || '';
+  document.getElementById('set-order').value = state.settings.order;
+  document.getElementById('set-multi-order').value = state.settings.multiOrder;
+  document.getElementById('set-strict').value = state.settings.strict;
+  document.getElementById('set-paren').value = state.settings.paren;
+}
+const SETTING_KEYS = {
+  'set-section': 'section',
+  'set-type': 'type',
+  'set-order': 'order',
+  'set-multi-order': 'multiOrder',
+  'set-strict': 'strict',
+  'set-paren': 'paren',
+};
+Object.keys(SETTING_KEYS).forEach(id => {
+  document.getElementById(id).addEventListener('change', e => {
+    state.settings[SETTING_KEYS[id]] = e.target.value;
+    saveState();
+    // Re-judge the current question would be confusing; just affect future picks/checks.
+    if (id === 'set-section' || id === 'set-type') {
+      const q = pickQuestion();
+      if (q) renderQuestion(q);
+    }
+  });
+});
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mmst_backup_${todayStr()}.json`;
+  a.click();
+});
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!confirm('确定清空全部记录？此操作不可恢复。')) return;
+  state = structuredClone(defaultState);
+  ensureToday();
+  saveState(); refreshStats(); renderPlan(); buildSectionSelect();
+  showToast('已清空');
+});
+
+/* ===== Tabs ===== */
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+    document.getElementById('tab-' + tab).style.display = '';
+    if (tab === 'stats') refreshStats();
+    if (tab === 'plan') renderPlan();
+  });
+});
+
+/* ===== Wire buttons ===== */
+document.getElementById('btn-check').addEventListener('click', doCheck);
+document.getElementById('btn-hint').addEventListener('click', doHint);
+document.getElementById('btn-skip').addEventListener('click', doSkip);
+document.getElementById('btn-next').addEventListener('click', doNext);
+document.getElementById('btn-practice-wrong').addEventListener('click', () => {
+  const wrongs = Object.entries(state.attempts).filter(([_, a]) => a.lastResult === 'wrong');
+  if (!wrongs.length) { showToast('当前没有错题'); return; }
+  const [qid] = wrongs[Math.floor(Math.random() * wrongs.length)];
+  const q = ALL.find(x => x.id == qid);
+  if (!q) return;
+  document.querySelector('.tabs button[data-tab=practice]').click();
+  renderQuestion(q);
+});
+
+/* ===== Helpers ===== */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+let toastTimer = 0;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1200);
+}
+
+/* ===== Init ===== */
+buildSectionSelect();
+refreshStats();
+const first = pickQuestion();
+if (first) renderQuestion(first);
+else document.getElementById('q-body').textContent = '题库为空';
+</script>
+</body>
+</html>
