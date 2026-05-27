@@ -237,6 +237,7 @@
       <div class="actions">
         <button class="btn btn-primary" id="btn-check">提交</button>
         <button class="btn btn-warn" id="btn-hint">提示</button>
+        <button class="btn btn-secondary" id="btn-prev">上一题</button>
         <button class="btn btn-secondary" id="btn-skip">跳过</button>
         <button class="btn btn-secondary" id="btn-next">下一题</button>
       </div>
@@ -417,26 +418,70 @@ function getPool() {
   if (tp) pool = pool.filter(q => q.type === tp);
   return pool;
 }
-function pickQuestion() {
+
+/* ===== Session: ordered queue of question ids the user is walking through ===== */
+let session = { mode: 'normal', queue: [], cursor: -1 };
+
+function buildNormalSession(startQid) {
+  // The "queue" in normal mode is just the filtered pool ordered by current
+  // setting; cursor advances forward, prev steps back, end wraps via reshuffle.
   const pool = getPool();
-  if (!pool.length) return null;
+  let queue;
   const order = state.settings.order;
   if (order === 'seq') {
-    const lastId = currentQ ? currentQ.id : 0;
-    return pool.find(q => q.id > lastId) || pool[0];
-  }
-  if (order === 'weak') {
-    // Prefer questions wrong before, then unseen, then least practiced
+    queue = pool.map(q => q.id);
+  } else if (order === 'weak') {
     const score = q => {
       const a = state.attempts[q.id];
-      if (!a) return 1;          // unseen
+      if (!a) return 1;
       if (a.lastResult === 'wrong') return 3;
       return -a.correct;
     };
-    const top = [...pool].sort((a, b) => score(b) - score(a)).slice(0, 8);
-    return top[Math.floor(Math.random() * top.length)];
+    queue = [...pool].sort((a, b) => score(b) - score(a)).map(q => q.id);
+  } else {
+    queue = [...pool].sort(() => Math.random() - 0.5).map(q => q.id);
   }
-  return pool[Math.floor(Math.random() * pool.length)];
+  session = { mode: 'normal', queue, cursor: 0 };
+  if (startQid != null) {
+    const idx = queue.indexOf(startQid);
+    if (idx >= 0) session.cursor = idx;
+  }
+}
+
+function buildWrongSession() {
+  const wrongIds = Object.entries(state.attempts)
+    .filter(([_, a]) => a.lastResult === 'wrong')
+    .sort((a, b) => b[1].lastTs - a[1].lastTs)
+    .map(([qid]) => parseInt(qid));
+  session = { mode: 'wrong', queue: wrongIds, cursor: 0 };
+  return wrongIds.length;
+}
+
+function currentSessionQ() {
+  if (!session.queue.length) return null;
+  if (session.cursor < 0 || session.cursor >= session.queue.length) return null;
+  const qid = session.queue[session.cursor];
+  return ALL.find(q => q.id === qid) || null;
+}
+
+function advanceSession(step) {
+  if (!session.queue.length) return null;
+  let next = session.cursor + step;
+  if (next < 0) {
+    if (session.mode === 'wrong') next = session.queue.length - 1; // wrap
+    else next = 0; // can't go before first in normal mode
+  }
+  if (next >= session.queue.length) {
+    if (session.mode === 'wrong') {
+      next = 0; // wrap around in wrong-list mode
+    } else {
+      // normal mode: refresh queue with current settings (re-shuffle for random)
+      buildNormalSession();
+      return currentSessionQ();
+    }
+  }
+  session.cursor = next;
+  return currentSessionQ();
 }
 
 /* ===== Render question ===== */
@@ -464,9 +509,11 @@ function renderQuestion(q) {
   document.getElementById('q-section').textContent = q.section + ' · 第' + q.num + '题';
   const badge = document.getElementById('q-type-badge');
   badge.textContent = TYPE_LABEL[q.type] || '';
-  const pool = getPool();
-  const idx = pool.findIndex(x => x.id === q.id);
-  document.getElementById('q-progress').textContent = `${idx + 1} / ${pool.length}`;
+  // Progress reflects the current session, not the global pool
+  const total = session.queue.length;
+  const pos = session.cursor + 1;
+  const prefix = session.mode === 'wrong' ? '错题 ' : '';
+  document.getElementById('q-progress').textContent = total ? `${prefix}${pos} / ${total}` : '—';
 
   // Replace ____i____ placeholders with input fields
   const tpl = q.template;
@@ -630,9 +677,13 @@ function doHint() {
 }
 
 function doNext() {
-  // If user moved on without checking, treat as skip (don't penalize, don't count)
-  const next = pickQuestion();
+  const next = advanceSession(1);
   if (next) renderQuestion(next);
+}
+
+function doPrev() {
+  const prev = advanceSession(-1);
+  if (prev) renderQuestion(prev);
 }
 
 function doSkip() { doNext(); }
@@ -767,9 +818,11 @@ Object.keys(SETTING_KEYS).forEach(id => {
     state.settings[SETTING_KEYS[id]] = e.target.value;
     saveState();
     // Re-judge the current question would be confusing; just affect future picks/checks.
-    if (id === 'set-section' || id === 'set-type') {
-      const q = pickQuestion();
+    if (id === 'set-section' || id === 'set-type' || id === 'set-order') {
+      buildNormalSession();
+      const q = currentSessionQ();
       if (q) renderQuestion(q);
+      else document.getElementById('q-body').textContent = '没有符合条件的题目';
     }
   });
 });
@@ -805,16 +858,15 @@ document.querySelectorAll('.tabs button').forEach(btn => {
 /* ===== Wire buttons ===== */
 document.getElementById('btn-check').addEventListener('click', doCheck);
 document.getElementById('btn-hint').addEventListener('click', doHint);
+document.getElementById('btn-prev').addEventListener('click', doPrev);
 document.getElementById('btn-skip').addEventListener('click', doSkip);
 document.getElementById('btn-next').addEventListener('click', doNext);
 document.getElementById('btn-practice-wrong').addEventListener('click', () => {
-  const wrongs = Object.entries(state.attempts).filter(([_, a]) => a.lastResult === 'wrong');
-  if (!wrongs.length) { showToast('当前没有错题'); return; }
-  const [qid] = wrongs[Math.floor(Math.random() * wrongs.length)];
-  const q = ALL.find(x => x.id == qid);
-  if (!q) return;
+  const n = buildWrongSession();
+  if (!n) { showToast('当前没有错题'); return; }
   document.querySelector('.tabs button[data-tab=practice]').click();
-  renderQuestion(q);
+  const q = currentSessionQ();
+  if (q) renderQuestion(q);
 });
 
 /* ===== Helpers ===== */
@@ -833,7 +885,8 @@ function showToast(msg) {
 /* ===== Init ===== */
 buildSectionSelect();
 refreshStats();
-const first = pickQuestion();
+buildNormalSession();
+const first = currentSessionQ();
 if (first) renderQuestion(first);
 else document.getElementById('q-body').textContent = '题库为空';
 </script>
